@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: migrateflow-demo
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DEMO_MODE
+        value: "true"
+      - key: ALLOWED_ORIGINS
+        sync: false

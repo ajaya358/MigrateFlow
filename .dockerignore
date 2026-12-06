@@ -1,0 +1,14 @@
+.git
+**/.venv
+.runtime
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/node_modules
+**/.next
+**/.env
+**/.env.*
+data/output
+**/.coverage
+docs
+frontend

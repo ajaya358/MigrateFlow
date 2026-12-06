@@ -1,0 +1,33 @@
+{
+  "name": "migrateflow",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build --webpack",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "smoke": "playwright test"
+  },
+  "dependencies": {
+    "@tanstack/react-table": "8.21.3",
+    "lucide-react": "0.577.0",
+    "next": "16.5.0",
+    "react": "19.2.5",
+    "react-dom": "19.2.5"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.2",
+    "@tailwindcss/postcss": "4.2.1",
+    "@types/node": "24.10.4",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "eslint": "9.39.3",
+    "eslint-config-next": "16.5.0",
+    "tailwindcss": "4.2.1",
+    "typescript": "5.9.3"
+  }
+}

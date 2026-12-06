@@ -1,0 +1,17 @@
+.venv/
+.runtime/
+.env
+.env.*
+!.env.example
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.coverage
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+/data/output/*
+!/data/output/.gitkeep
+test-results/
+playwright-report/
