@@ -1,138 +1,340 @@
 # MigrateFlow
 
-Enterprise Legacy Data Integration Platform
+### Legacy Data Migration & Integration Platform
 
-Extract. Normalize. Integrate.
+**Extract. Normalize. Integrate.**
 
-SHC Technologies technical assessment for migrating GlobalHealth Corp’s legacy patient export. The standalone Python CLI is the primary deliverable. The Next.js console provides an interactive demonstration using the same ETL engine.
+MigrateFlow is a Dockerized data migration solution developed for the SHC Technologies technical assessment. It transforms legacy patient CSV records into validated, normalized data and delivers them to a REST API through a resilient integration pipeline.
 
-## Quick start
+The standalone Python ETL engine is the primary assessment deliverable. An additional Next.js dashboard provides an interactive interface for reviewing, executing, and monitoring migrations.
 
-Install Python 3.12 and Node.js 24 for the console. From the repository root in PowerShell:
+---
+
+## Key Features
+
+### Data Extraction and Transformation
+
+- Legacy CSV extraction and validation
+- Multiple date format normalization to ISO 8601
+- Patient deduplication using the latest modification timestamp
+- Currency and account balance normalization
+- Missing contact information handling
+- Malformed CSV row recovery
+- Normalized CSV and JSON exports
+
+### Resilient REST API Integration
+
+- Bearer token authentication
+- Configurable API endpoint
+- Maximum 100 records per request
+- Maximum 5 requests per second
+- Exponential backoff for transient failures
+- HTTP 429 and 5xx retry handling
+- HTTP 400 failure reporting and continuation
+- Partial success and uncertain outcome handling
+- Structured migration reports
+
+### Deployment and Operations
+
+- Standalone command-line ETL execution
+- Production multi-stage Docker image
+- Non-root container execution
+- Environment-based configuration
+- Docker Compose orchestration
+- Automated verification scripts
+- Interactive migration dashboard
+- Synthetic-data-only public demo mode
+
+---
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A[Legacy Patient CSV] --> B[CSV Extraction]
+    B --> C[Validation and Normalization]
+    C --> D[Patient Deduplication]
+    D --> E[Batch Processing]
+    E --> F[Rate Limiter and Retry Policy]
+    F --> G[SHC REST API Interface]
+    G --> H[Migration Report]
+    G --> I[Failed Records]
+    J[Next.js Dashboard] --> K[FastAPI Backend]
+    K --> B
+    L[Standalone CLI] --> B
+```
+
+The standalone CLI and web application share the same ETL engine, ensuring consistent transformation and migration behavior.
+
+The CLI can operate independently without the frontend or FastAPI server.
+
+---
+
+## Technology Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js, React, TypeScript, Tailwind CSS |
+| Backend | Python, FastAPI |
+| Data Processing | Python ETL Pipeline |
+| API Integration | REST API, Bearer Authentication |
+| Containerization | Docker, Docker Compose |
+| Backend Testing | pytest, Ruff |
+| Frontend Testing | Unit Tests, Playwright |
+| CI | GitHub Actions |
+| Cloud Deployment | Render and Vercel configuration |
+
+---
+
+## Assessment Requirements
+
+| Task | Implementation |
+|---|---|
+| Task 1 — Data Extraction and Transformation | CSV validation, date normalization, numeric conversion and deduplication |
+| Task 2 — REST API Integration | Authentication, batching, rate limiting, retries and failure reporting |
+| Task 3 — Containerization | Multi-stage Docker build, non-root runtime and environment configuration |
+| Task 4 — Client Communication | Deployment instructions, data quality observations and recommendations |
+
+All four assessment tasks were verified during local engineering and Docker runtime testing using the bundled SHC simulator.
+
+See [Assessment Mapping](docs/assessment-mapping.md) for detailed requirement coverage.
+
+---
+
+## Quick Start
+
+### Prerequisites
+
+- Python 3.12
+- Node.js 24
+- Docker Desktop or Docker Engine
+- Git
+
+Docker is required for containerized execution. Python and Node.js are required for local development.
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/ajaya358/MigrateFlow.git
+cd MigrateFlow
+```
+
+### 2. Run Locally on Windows
+
+From the repository root:
 
 ```powershell
 .\scripts\setup.ps1
 .\scripts\start.ps1
 ```
 
-On Linux or macOS, use `bash scripts/setup.sh` and `bash scripts/start.sh`. Setup installs into `backend/.venv` and `frontend/node_modules`. Startup checks both ports, builds the local production bundle when needed, and runs the in-process SHC simulator. Logs are under `.runtime/logs`.
+### 3. Run Locally on Linux or macOS
 
-For the standalone CLI, run from the repository root:
-
-```powershell
-python -m venv backend/.venv
-.\backend\.venv\Scripts\python.exe -m pip install -r backend/requirements-cli.txt -c backend/constraints.txt
-Set-Location backend
-.\.venv\Scripts\python.exe -m app.cli --dry-run --output ../data/output/dry-run
+```bash
+bash scripts/setup.sh
+bash scripts/start.sh
 ```
 
-On Linux or macOS, use `python3.12` and `.venv/bin/python` from `backend`. Dry run requires no token or network. Supply `--input PATH` to select another CSV and `--batch-size N` to override the batch setting. Exit codes are 0 for completed, 1 for configuration/file/fatal CSV errors, and 2 for failed or partial results with artifacts.
+### Application URLs
 
-| Verified sample | Count |
-| --- | ---: |
-| Source records | 9 |
-| Normalized patients | 7 |
-| Duplicates removed | 2 |
-| Unquoted balance repairs | 1 |
-| Validation failures | 0 |
-| Accepted by loopback mock | 7 |
+| Service | URL |
+|---|---|
+| Web Dashboard | http://localhost:3000 |
+| Backend API | http://localhost:8000 |
+| API Documentation | http://localhost:8000/docs |
+| Health Check | http://localhost:8000/health |
 
-The CLI writes `normalized_records.json`, `failed_records.json`, and `migration_report.json`. See [implementation status](docs/IMPLEMENTATION_STATUS.md) for verification and outstanding deployment checks.
+---
 
-## Try the console
+## Standalone Docker Execution
 
-With Docker, run `docker compose -f infrastructure/docker/docker-compose.yml up --build` from the repository root and open [the console](http://localhost:3000). After running setup, you can also start the services separately for development:
+The standalone ETL container is the primary on-premises deployment option.
 
-```powershell
-# Terminal 1, from the repository root
-Set-Location backend
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000 --no-access-log
-```
+### Build the Image
 
-```powershell
-# Terminal 2, from the repository root
-Set-Location frontend
-$env:NEXT_PUBLIC_API_BASE_URL = 'http://localhost:8000'
-npm.cmd run dev
-```
-
-Open **New migration**. **Use sample dataset** imports the original synthetic assessment CSV in one click. **Upload CSV file** lets you browse or drag in a UTF-8 patient CSV, inspect its name and size, then select **Import and validate**. Use the same eight columns, with blank values permitted for email and phone.
-
-- **Download raw sample CSV** returns the original source bytes, including the intentional formatting issues, missing values, and duplicate records.
-- **Download normalized CSV** exports cleaned, validated, and deduplicated records as `normalized_patients.csv` from Review or Patient records before API execution, and from Results afterward. Formula-like text is escaped for spreadsheets. Missing contacts become empty CSV cells, and balances remain numeric.
-- **Migration report** records processing and execution outcomes, including destination acceptance, failures, and retries when ingestion runs. The existing JSON downloads remain available alongside the CSV.
-
-The local startup scripts and loopback Compose stack enable custom CSV uploads and send requests through the SHC client to the simulator. For a manually started backend, set `APP_ENV=local`, `DEMO_MODE=true`, and `ALLOW_CUSTOM_UPLOADS=true` for the same profile. The public production demo accepts the bundled synthetic sample only and rejects direct custom upload requests. [Swagger](http://localhost:8000/docs) and [health](http://localhost:8000/health) are served by FastAPI.
-
-See [screenshots](docs/screenshots/README.md) from the verified local build.
-
-For standalone HTTP ingestion, start `uvicorn mock_shc.main:app --port 8001` from `backend`, set `SHC_API_URL=http://127.0.0.1:8001/v1/patients` and `SHC_API_TOKEN=local-demo-token` in the CLI process, and omit `--dry-run`.
-
-## Architecture
-
-```mermaid
-flowchart LR
-  CSV[Legacy CSV] --> ETL[Extract, normalize, deduplicate]
-  CLI[Standalone CLI] --> ETL
-  UI[Next.js console] --> API[FastAPI jobs]
-  API --> ETL
-  ETL --> C[HTTPX SHC client]
-  C --> DEST[Configured REST endpoint or SHC mock]
-  ETL --> REPORT[JSON artifacts and summary]
-```
-
-Python 3.12, Pydantic, the standard CSV parser, and HTTPX implement the engine. FastAPI/Uvicorn serve the console API and simulator. The UI uses Next.js, strict TypeScript, Tailwind CSS, Lucide and TanStack Table. GitHub Actions covers backend, frontend and standalone Docker checks.
-
-## Processing rules
-
-- Required headers appear once. UTF‑8 and UTF‑8 BOM are accepted. For the exact known column order, extra fields are rejoined only inside the balance position when grouped currency and the final timestamp validate. Quoted commas use the standard parser.
-- DOB accepts `YYYY-MM-DD`, `MM/DD/YYYY`, and `DD-MM-YYYY`. In slash-formatted dates, `07/04/1988` means July 4. Whitespace-only email and phone become null. Phones remain strings.
-- Dollar and euro symbols and valid thousands separators are removed. Decimal parsing preserves negative values before conversion to a finite API float. The assessment specifies no foreign exchange conversion.
-- The newest timezone-aware instant wins. The later source line wins a tie. An identifiable invalid winner with a valid timestamp withholds older versions and records the conflict. Invalid timestamps cannot be ordered and are reported as validation failures.
-- Patients are submitted in patient ID order in batches of up to 100. The rolling one-second limiter includes initial requests and retries. Bounded exponential backoff adds jitter. Retry-After can lengthen the delay. A server-requested wait above the configured maximum terminates retries.
-- A 400 rejects the batch and processing continues. A 401 or 403 stops further requests. Timeout or 5xx exhaustion and contradictory acceptance counts can leave delivery uncertain. Failure records identify the patient, source row and batch where known. Reconcile uncertain outcomes before re-running against a live API. Batch semantics and idempotency require confirmation from SHC.
-
-## Configuration
-
-Pass variables into the shell or use Docker `--env-file`. The Python process reads its environment directly.
-
-| Variable | Default and purpose |
-| --- | --- |
-| `SHC_API_URL`, `SHC_API_TOKEN` | Assessment endpoint and empty token. Live ingestion requires operator-supplied credentials. |
-| `CSV_PATH`, `OUTPUT_DIR` | Host defaults are `data/input/patients.csv` and `data/output`. Standalone container paths are `/data/patients.csv` and `/output`. |
-| `BATCH_SIZE`, `RATE_LIMIT_PER_SECOND` | 100 records, 5 requests per second. |
-| `MAX_RETRIES`, `RETRY_BASE_DELAY`, `RETRY_MAX_DELAY`, `REQUEST_TIMEOUT` | 2 retries, 0.25 s, 5 s, and 5 s. |
-| `MAX_UPLOAD_SIZE`, `MAX_RECORDS` | 2,000,000 bytes and 10,000 records. |
-| `APP_ENV`, `DEMO_MODE` | `local`, `true`. Web production requires the synthetic demo profile. |
-| `ALLOW_CUSTOM_UPLOADS` | `false` by default. Local startup enables it with the SHC simulator. Web production blocks uploads regardless of this value. |
-| `ALLOWED_ORIGINS`, `PORT` | `http://localhost:3000`; backend Docker defaults to port 8000 and honors a host-supplied port. |
-| `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_GITHUB_URL` | Frontend build-time API base URL and optional repository URL. |
-
-## Docker and tests
-
-```powershell
+```bash
 docker build -t migrateflow-etl:1.0.0 .
-docker run --rm --network none migrateflow-etl:1.0.0 --dry-run
-docker compose -f infrastructure/docker/docker-compose.yml config --quiet
-docker compose -f infrastructure/docker/docker-compose.yml logs -f
-docker compose -f infrastructure/docker/docker-compose.yml down
 ```
 
-Use [deployment instructions](docs/deployment.md) to retain CLI artifacts, mount client data, target the separate mock, and configure optional hosting. Run `./scripts/verify.ps1` or `bash scripts/verify.sh` for local lint, tests, coverage, and production build. See [test instructions](docs/testing.md) for the live browser checks.
+### Execute an Offline Dry Run
 
-## Assessment and source layout
+Run from the repository root in PowerShell:
 
-| Path | Contents |
-| --- | --- |
-| `backend/app` | CLI, shared ETL, SHC client and web API |
-| `backend/mock_shc`, `backend/tests`, `backend/.venv` | Simulator, tests, and local Python environment |
-| `frontend` | Next.js app, browser tests, and Node dependencies |
-| `infrastructure/docker` | Local Compose orchestration |
-| `data/input`, `data/output` | Exact synthetic sample and ignored migration artifacts |
-| `docs`, `scripts`, `.github` | Documentation, setup and CI |
+```powershell
+$inputDir = (Resolve-Path './data/input').Path
 
-[Requirement coverage](docs/assessment-mapping.md) · [Architecture](docs/architecture.md) · [API contract](docs/api-contract.md) · [Security](docs/security.md) · [Client email](client_communication.md) · [Interview guide](docs/interview-guide.md)
+$outputDir = (New-Item -ItemType Directory -Force './data/output/docker-dry-run').FullName
 
-Demo sessions use bounded in-memory jobs and one web worker. Keep custom uploads on loopback or within an authorized environment with access controls. An authorized local backend can use `DEMO_MODE=false` with operator-provided SHC configuration. The payload and acknowledgment model are assumptions verified against the bundled simulator. See the API contract for live integration prerequisites.
-#   M i g r a t e F l o w  
- 
+docker run --rm --network none `
+  --mount "type=bind,source=$inputDir,target=/data,readonly" `
+  --mount "type=bind,source=$outputDir,target=/output" `
+  migrateflow-etl:1.0.0 --dry-run
+```
+
+The dry run performs extraction, validation, normalization, and deduplication without sending external API requests.
+
+### Verify Docker Integration
+
+```powershell
+.\scripts\verify-docker.ps1
+```
+
+The verification script exercises offline execution, successful HTTP ingestion, HTTP 400 rejection, and transient failure recovery using an isolated simulator.
+
+For authenticated migration configuration and additional execution instructions, see the [Deployment Guide](docs/deployment.md).
+
+---
+
+## Sample Migration Results
+
+The original assessment dataset is available at:
+
+`data/input/patients.csv`
+
+| Metric | Result |
+|---|---:|
+| Source records | 9 |
+| Normalized records | 7 |
+| Duplicate records removed | 2 |
+| Malformed rows repaired | 1 |
+| Validation failures | 0 |
+| Accepted records in successful simulation | 7 |
+| Rejected records in successful simulation | 0 |
+
+The original input CSV remains unchanged during migration.
+
+---
+
+## Docker Verification
+
+The standalone ETL image was successfully built and executed using Docker Desktop with a Linux container runtime.
+
+| Verification | Result |
+|---|---|
+| Multi-stage image build | Passed |
+| Non-root execution | Passed |
+| Read-only input mount | Passed |
+| Writable output mount | Passed |
+| Offline dry run | Passed |
+| Authenticated HTTP migration | Passed |
+| HTTP 400 failure handling | Passed |
+| HTTP 503 retry recovery | Passed |
+| Full-stack Docker Compose smoke test | Passed |
+
+Verified image: `migrateflow-etl:1.0.0`
+
+Runtime user: `10001:10001`
+
+Verified image size: approximately 197 MB.
+
+---
+
+## Testing and Quality Assurance
+
+The project includes automated tests for data transformation, API integration, retry behavior, batching, rate limiting, and frontend workflows.
+
+Previously verified engineering baseline:
+
+| Verification | Result |
+|---|---|
+| Backend automated tests | 71 passed |
+| Backend code coverage | 93% |
+| Frontend unit tests | 5 passed |
+| Playwright end-to-end tests | 6 passed |
+| Large dataset verification | 601 records |
+| Backend linting | Passed |
+| Frontend type checking | Passed |
+| Frontend production build | Passed |
+| Docker runtime verification | Passed |
+
+See the [Testing Guide](docs/testing.md) for detailed test commands and verification results.
+
+---
+
+## Security and Data Privacy
+
+- API credentials are supplied through environment variables.
+- Secrets are not intentionally embedded in container images.
+- The standalone ETL container runs as a non-root user.
+- Input files can be mounted as read-only.
+- File uploads are validated and size-limited.
+- CSV exports include formula injection protections.
+- Public demo mode is restricted to synthetic sample data.
+- Generated migration artifacts and local environment files are excluded from Git.
+
+The public demonstration is not intended for processing real patient information.
+
+See the [Security Guide](docs/security.md) for security controls and limitations.
+
+---
+
+## Project Structure
+
+```text
+MigrateFlow/
+├── .github/
+│   └── workflows/
+├── backend/
+│   ├── app/
+│   │   ├── etl/
+│   │   ├── integrations/
+│   │   └── services/
+│   ├── mock_shc/
+│   ├── tests/
+│   ├── Dockerfile
+│   └── requirements.txt
+├── frontend/
+│   ├── app/
+│   ├── components/
+│   ├── lib/
+│   ├── tests/
+│   └── Dockerfile
+├── data/
+│   ├── input/
+│   └── output/
+├── docs/
+├── infrastructure/
+│   └── docker/
+├── scripts/
+├── Dockerfile
+├── render.yaml
+├── client_communication.md
+├── .dockerignore
+├── .gitignore
+└── README.md
+```
+
+---
+
+## Documentation
+
+| Document | Description |
+|---|---|
+| [Architecture](docs/architecture.md) | System design and data flow |
+| [Assessment Mapping](docs/assessment-mapping.md) | Requirement coverage |
+| [API Contract](docs/api-contract.md) | Integration assumptions and API behavior |
+| [Deployment Guide](docs/deployment.md) | Local and container deployment |
+| [Testing Guide](docs/testing.md) | Test execution and verification |
+| [Security Guide](docs/security.md) | Security controls and limitations |
+| [Implementation Status](docs/IMPLEMENTATION_STATUS.md) | Engineering verification status |
+| [Client Communication](client_communication.md) | Client-facing technical communication |
+
+---
+
+## Known Limitations
+
+- The actual SHC API contract and authorized credentials were not provided.
+- REST integration has been verified against the bundled local simulator, not the live SHC production API.
+- The public demo uses bounded in-memory migration history.
+- Production integration requires an authorized endpoint, credentials, and confirmation of the API payload and acknowledgment contract.
+- Real patient data must only be processed within an appropriately authorized and secured environment.
+
+---
+
+## Assessment Deliverable
+
+Developed as a technical assessment submission for SHC Technologies.
+
+**Author:** A. Jayaram
+
+**GitHub:** [ajaya358](https://github.com/ajaya358)
