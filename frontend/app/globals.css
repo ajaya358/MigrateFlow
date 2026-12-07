@@ -132,4 +132,7 @@ input[type="file"] { width:1px; height:1px; position:absolute; overflow:hidden; 
   .steps { grid-template-columns:repeat(3,1fr); }
   .intro { align-items:start; flex-direction:column; }
   .breadcrumbs > span, .breadcrumbs > svg { display:none; }
+  .breadcrumbs { min-width:0; }
+  .breadcrumbs strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .mobile-menu, .top-actions { flex-shrink:0; }
 }
