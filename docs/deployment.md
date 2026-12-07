@@ -59,7 +59,7 @@ The production console runs on Vercel Hobby and the API runs on Render Free in S
 | Service | Project, build and start settings | Environment |
 | --- | --- | --- |
 | Render | Use the repository-root `render.yaml` Blueprint. Docker runtime, repository-root context, `./backend/Dockerfile`, image's default start command and health check `/health`. The Dockerfile provides Python 3.12, installs locked requirements and binds Uvicorn to the platform-provided `PORT`. | `APP_ENV=production`, `DEMO_MODE=true`, and `ALLOWED_ORIGINS` set to the exact final Vercel HTTPS origin without a path or trailing slash. Leave `ALLOW_CUSTOM_UPLOADS` disabled. The public simulator requires no SHC credentials. |
-| Vercel | Root Directory `frontend`, Framework Preset Next.js, Node.js 24.x, Install Command `npm ci`, Build Command `npm run build`, default Next.js output setting. | Build-time `NEXT_PUBLIC_API_BASE_URL` set to the final Render HTTPS base URL, without an API path. Optional `NEXT_PUBLIC_GITHUB_URL` points to the authorized repository. Never enter backend credentials under `NEXT_PUBLIC_*`. |
+| Vercel | Root Directory `frontend`, Framework Preset Next.js, Node.js 24.x, Install Command `npm ci`, Build Command `npm run build`, default Next.js output setting. | `NEXT_PUBLIC_API_BASE_URL=https://migrateflow-demo.onrender.com` and `NEXT_PUBLIC_GITHUB_URL=https://github.com/ajaya358/MigrateFlow`. Keep backend credentials out of `NEXT_PUBLIC_*`. |
 
 Redeploy the frontend after changing its public API URL. The browser calls FastAPI directly across origins. There is no Vercel API proxy, so a frontend function timeout is not part of the request path. Keep preview origins out of the production allowlist unless each is intentionally authorized. After provisioning, verify Render `/health` and `/docs`, the hosted browser's CORS requests, a sample migration, and all CSV and JSON downloads.
 
@@ -76,7 +76,9 @@ The existing GitHub Actions `CI` workflow runs for pushes to `main` and pull req
 
 Both hosts use native GitHub integrations. They require no repository deployment secrets.
 
-Once both dashboard settings have been confirmed, push a harmless change that matches both filters, such as documentation comments in `render.yaml` and `frontend/.env.example` in the same commit. Check CI and both deployment histories for that exact SHA, confirm the previously configured production URLs, and check the backend health endpoint and frontend. A failed build or check must leave the previous production release in place. The repository settings alone do not verify that the hosting accounts are linked or the promotion checks are enabled.
+Commit `618923d` verified the automatic release on both hosts. GitHub Actions passed all three jobs. Render recorded an Auto-Deploy that went live. Vercel showed Running Checks before assigning the existing production domain to the new deployment. To repeat the verification, include a harmless change under `frontend/` and one that matches the Render build filters, such as a comment in `render.yaml`. Check the same commit in GitHub Actions and both deployment histories. [GitHub CI run](https://github.com/ajaya358/MigrateFlow/actions/runs/47728438144) · [Render deployment](https://dashboard.render.com/web/srv-dcb0guivcj2c73biitv0/deploys/dep-dcb0k8kipgvc73av3mgg) · [Vercel deployment](https://vercel.com/jayarams-projects-6f120295/migrate-flow/FbC6szKaCtmbZNonsASbQ76WEQam)
+
+To rerun the hosted Playwright suite from `frontend/`, set `MIGRATEFLOW_BASE_URL=https://migrate-flow-gold.vercel.app` and run `npm run smoke -- migration.spec.ts --timeout 90000`. The hosted suite uses the bundled synthetic fixture, with custom uploads disabled.
 
 ```sh
 git add .

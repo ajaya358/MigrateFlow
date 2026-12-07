@@ -243,6 +243,7 @@ Previously verified engineering baseline:
 | Backend code coverage | 93% |
 | Frontend unit tests | 5 passed |
 | Playwright end-to-end tests | 6 passed |
+| Hosted Playwright end-to-end tests | 6 passed |
 | Large dataset verification | 601 records |
 | Backend linting | Passed |
 | Frontend type checking | Passed |

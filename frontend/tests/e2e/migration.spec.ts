@@ -29,6 +29,11 @@ test("real sample data can be validated, ingested and exported", async ({ page }
   await page.getByRole("button", { name: "Start migration" }).click();
   await expect(page.getByRole("heading", { name: "Migration summary" })).toBeVisible();
   await expect(page.getByText("The API acknowledged all submitted records.")).toBeVisible();
+  const normalized = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download normalized CSV" }).click();
+  const csv = await normalized;
+  expect(csv.suggestedFilename()).toBe("normalized_patients.csv");
+  expect(readFileSync(await csv.path(), "utf8").trimEnd().split(/\r?\n/)).toHaveLength(8);
   await capture(page, "06-migration-results");
   for (const name of ["normalized_records.json", "failed_records.json", "migration_report.json"]) {
     const download = page.waitForEvent("download");
@@ -119,4 +124,34 @@ test("mock 400 renders actual rejected records", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Failed and unresolved records" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "400", exact: true }).first()).toBeVisible();
   await expect(page.getByText("API rejected the batch", { exact: false }).first()).toBeVisible();
+});
+
+test("hosted demo supports HTTP 503 recovery and retry exhaustion", async ({ page }) => {
+  test.skip(!process.env.MIGRATEFLOW_BASE_URL, "Requires the hosted simulator");
+  for (const scenario of ["unavailable", "exhaustion"]) {
+    await configure(page);
+    await page.getByLabel("Mock scenario").selectOption(scenario);
+    await page.getByRole("button", { name: "Start migration" }).click();
+    const outcome = scenario === "unavailable" ? "503 → 200" : /^503 → 503/;
+    await expect(page.getByRole("cell", { name: outcome }).first()).toBeVisible({ timeout: 20000 });
+  }
+});
+
+test("hosted console renders at desktop, tablet, and mobile widths", async ({ page }) => {
+  test.skip(!process.env.MIGRATEFLOW_BASE_URL, "Requires the hosted simulator");
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  for (const width of [1440, 820, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Patient Data Migration" })).toBeVisible();
+    await expect(page.getByText("Console API reachable")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Use sample dataset" }).first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await capture(page, `hosted-overview-${width}`);
+  }
+  expect(errors).toEqual([]);
 });
