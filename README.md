@@ -10,6 +10,8 @@ The standalone Python ETL engine is the primary assessment deliverable. An addit
 
 Hosted demo: [MigrateFlow console](https://migrate-flow-gold.vercel.app/) · [API documentation](https://migrateflow-demo.onrender.com/docs) · [API health](https://migrateflow-demo.onrender.com/health)
 
+The hosted console uses a dedicated reviewer account. See the [reviewer access procedure](docs/deployment.md#reviewer-authentication) for provisioning and local testing.
+
 ---
 
 ## Key Features
@@ -235,14 +237,15 @@ Verified image size: approximately 197 MB.
 
 The project includes automated tests for data transformation, API integration, retry behavior, batching, rate limiting, and frontend workflows.
 
-Previously verified engineering baseline:
+Verified engineering results:
 
 | Verification | Result |
 |---|---|
-| Backend automated tests | 71 passed |
+| Backend automated tests | 75 passed |
 | Backend code coverage | 93% |
 | Frontend unit tests | 5 passed |
 | Playwright end-to-end tests | 6 passed |
+| Authenticated Playwright end-to-end tests, local production build | 7 passed |
 | Hosted Playwright end-to-end tests | 6 passed |
 | Large dataset verification | 601 records |
 | Backend linting | Passed |

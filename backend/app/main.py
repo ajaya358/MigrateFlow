@@ -23,6 +23,7 @@ from app.integrations.rate_limiter import RateLimiter
 from app.integrations.shc_client import SHCClient
 from app.models import BatchResult, DataAnomaly, MigrationJob, Status
 from app.services.migration_service import MigrationService, new_session, owner_key
+from app.services.reviewer_auth import REVIEWER, SESSION_SECONDS, ReviewerAuth
 from mock_shc.main import SCENARIOS, create_mock
 
 SESSION = re.compile(r"[A-Za-z0-9_-]{43}")
@@ -48,6 +49,11 @@ class ConfigResponse(BaseModel):
     target: str
 
 
+class ReviewerCredentials(BaseModel):
+    username: str = Field(min_length=1, max_length=128)
+    password: SecretStr = Field(min_length=1, max_length=256)
+
+
 def create_app(settings=None):
     settings = settings or Settings.from_env()
     demo = settings.demo_mode
@@ -66,6 +72,8 @@ def create_app(settings=None):
         if settings.shc_api_url != "http://mock-shc:8001/v1/patients":
             raise ValueError("Demo mode requires the bundled mock service")
     service = MigrationService(settings)
+    auth = ReviewerAuth(settings.reviewer_password_hash.get_secret_value())
+    auth_required = settings.app_env == "production" or settings.reviewer_auth_enabled
     limiter = RateLimiter(settings.rate_limit_per_second)
     mock = create_mock(settings.shc_api_token.get_secret_value()) if in_process else None
     buckets = OrderedDict()
@@ -98,8 +106,19 @@ def create_app(settings=None):
 
     @app.middleware("http")
     async def prevent_private_caching(request: Request, call_next):
+        path = request.url.path
+        if auth_required and path.startswith("/api/v1/") and request.method != "OPTIONS":
+            if path != "/api/v1/auth/login":
+                try:
+                    authorization = request.headers.get("Authorization", "")
+                    request.state.reviewer_owner = auth.verify(authorization)
+                except HTTPException as error:
+                    return JSONResponse(
+                        {"detail": error.detail}, status_code=error.status_code,
+                        headers={"Cache-Control": "no-store"},
+                    )
         response = await call_next(request)
-        if request.url.path.startswith(("/api/v1/migrations", "/api/v1/session")):
+        if path.startswith("/api/v1/"):
             response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -111,7 +130,9 @@ def create_app(settings=None):
         ) as http:
             yield SHCClient(config, limiter, http)
 
-    def owner(x_migration_session: Annotated[str, Header()] = ""):
+    def owner(request: Request, x_migration_session: Annotated[str, Header()] = ""):
+        if auth_required:
+            return request.state.reviewer_owner
         if not SESSION.fullmatch(x_migration_session):
             raise HTTPException(401, "Migration session required")
         return owner_key(x_migration_session)
@@ -145,8 +166,30 @@ def create_app(settings=None):
 
     @app.post("/api/v1/session", status_code=201)
     def session(request: Request):
+        if auth_required:
+            raise HTTPException(404, "Use reviewer sign-in")
         throttle(request)
         return {"token": new_session()}
+
+    @app.post("/api/v1/auth/login")
+    def reviewer_login(credentials: ReviewerCredentials):
+        if not auth_required:
+            raise HTTPException(404, "Reviewer sign-in is disabled")
+        token = auth.login(credentials.username, credentials.password.get_secret_value())
+        return {"token": token, "expires_in": SESSION_SECONDS}
+
+    @app.get("/api/v1/auth/status")
+    def reviewer_status():
+        if not auth_required:
+            raise HTTPException(404, "Reviewer sign-in is disabled")
+        return {"username": REVIEWER}
+
+    @app.post("/api/v1/auth/logout", status_code=204)
+    def reviewer_logout(request: Request):
+        if not auth_required:
+            raise HTTPException(404, "Reviewer sign-in is disabled")
+        auth.logout(request.headers.get("Authorization", ""))
+        return Response(status_code=204)
 
     @app.get("/api/v1/sample-data")
     def sample_data():

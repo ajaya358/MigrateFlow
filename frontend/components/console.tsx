@@ -70,7 +70,7 @@ function Quality({ anomalies, duplicateRows }: { anomalies: Row[]; duplicateRows
     <p className="empty">Data quality findings will appear after validation.</p>}</>;
 }
 
-export function Console({ page }: { page: Section }) {
+export function Console({ page, reviewer = false }: { page: Section; reviewer?: boolean }) {
   const router = useRouter();
   const [jobs, setJobs] = useState<Job[]>([]);
   const [selected, setSelected] = useState("");
@@ -82,6 +82,7 @@ export function Console({ page }: { page: Section }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [step, setStep] = useState(0);
   const [batchSize, setBatchSize] = useState(100);
   const [retries, setRetries] = useState(2);
@@ -245,6 +246,18 @@ export function Console({ page }: { page: Section }) {
         <Link className="btn" href="/migrations">Start migration <ArrowRight size={16} /></Link></div>}
   </Panel>;
 
+  async function signOut() {
+    setSigningOut(true);
+    try {
+      const response = await fetch("/api/reviewer/auth/logout", { method: "POST" });
+      if (!response.ok && response.status !== 401) throw new Error("Could not sign out. Try again.");
+      window.location.replace("/login");
+    } catch {
+      setError("Could not sign out. Try again.");
+      setSigningOut(false);
+    }
+  }
+
   return <div className="shell">
     <aside className={`sidebar ${menu ? "open" : ""}`}>
       <Link href="/" className="brand"><Image src="/icon.svg" alt="" width={38} height={38} unoptimized />
@@ -259,7 +272,14 @@ export function Console({ page }: { page: Section }) {
         <button className="icon-btn mobile-menu" aria-label="Toggle navigation" aria-expanded={menu} onClick={() => setMenu(!menu)}><Menu size={20} /></button>
         <span>Workspace</span><ChevronRight size={14} /><strong>{title}</strong></div>
         <div className="top-actions">{config?.demo_mode && <span className="pill green"><span className="dot" /> Demo</span>}
-          {process.env.NEXT_PUBLIC_GITHUB_URL && <a className="icon-btn" aria-label="GitHub repository" href={process.env.NEXT_PUBLIC_GITHUB_URL}><Github size={18} /></a>}
+          {process.env.NEXT_PUBLIC_GITHUB_URL && <a className={reviewer ? "icon-btn reviewer-github" : "icon-btn"} aria-label="GitHub repository" href={process.env.NEXT_PUBLIC_GITHUB_URL}><Github size={18} /></a>}
+          {reviewer && <details className="reviewer-menu">
+            <summary className="icon-btn" aria-label="Reviewer account"><span aria-hidden="true">R</span></summary>
+            <div className="reviewer-menu-panel"><strong>reviewer</strong>
+              {process.env.NEXT_PUBLIC_GITHUB_URL && <a className="btn reviewer-menu-github" href={process.env.NEXT_PUBLIC_GITHUB_URL}>GitHub</a>}
+              <button className="btn" type="button" disabled={signingOut} onClick={() => void signOut()}>Sign out</button>
+            </div>
+          </details>}
           <Link href="/migrations" className="btn primary" onClick={() => { if (page === "migrations") choose(""); }}><Plus size={16} /> New migration</Link></div>
       </header>
       <main>

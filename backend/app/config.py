@@ -24,6 +24,8 @@ class Settings(BaseModel):
     demo_mode: bool = True
     allow_custom_uploads: bool = False
     allowed_origins: str = "http://localhost:3000"
+    reviewer_auth_enabled: bool = False
+    reviewer_password_hash: SecretStr = SecretStr("")
     max_upload_size: int = Field(2_000_000, ge=1, le=20_000_000)
     max_records: int = Field(10_000, ge=1, le=100_000)
 

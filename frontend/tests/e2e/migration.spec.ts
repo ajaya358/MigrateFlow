@@ -3,6 +3,16 @@ import { mkdir } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+test.beforeEach(async ({ page }) => {
+  const password = process.env.MIGRATEFLOW_TEST_REVIEWER_PASSWORD;
+  if (!password) return;
+  await page.goto("/login");
+  await page.getByRole("textbox", { name: "Username" }).fill("reviewer");
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Patient Data Migration" })).toBeVisible({ timeout: 45_000 });
+});
+
 async function capture(page: import("@playwright/test").Page, name: string) {
   const directory = process.env.MIGRATEFLOW_SCREENSHOTS;
   if (!directory) return;

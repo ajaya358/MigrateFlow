@@ -148,3 +148,9 @@ The hosted demo runs on Vercel Hobby with a Render Free API in Singapore. The Gi
 - The raw sample CSV matched the repository fixture. The normalized CSV contained seven patient records, and the three JSON artifacts downloaded. The API reported nine source records, two duplicates removed, one malformed row repaired, and zero validation failures.
 - The exact Vercel origin passed CORS preflight. An unapproved origin was denied, and custom CSV upload returned HTTP 403. Hosted ingestion exercised the synthetic SHC simulator.
 - The healthy release remained current while the verification deployment ran checks. A deliberately failing production build and a controlled cold-start measurement were outside this verification.
+
+## Phase 11 reviewer authentication
+
+The reviewer login and FastAPI session protection are implemented. Local verification passed Ruff, 75 backend tests at 93% coverage, ESLint, TypeScript, five frontend unit tests, and the production Next.js build. Docker Compose validated and the canonical standalone Docker image completed a dry run with nine source records, seven normalized records, two duplicates removed, and zero validation failures.
+
+Seven authenticated Playwright checks passed on the local production build. They cover sign-in, generic invalid-credential errors, keyboard navigation, same-origin request enforcement, session expiry, logout, responsive layouts, synthetic migration, retries, and CSV and JSON downloads. The six original unauthenticated local checks passed separately, including custom CSV upload. Production rollout requires the generated password verifier on the existing Render service. [Credential provisioning](deployment.md#reviewer-authentication)

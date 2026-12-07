@@ -2,7 +2,12 @@ const API = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ||
   (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "");
 let sessionRequest: Promise<string> | undefined;
 
+function reviewerMode() {
+  return typeof document !== "undefined" && document.documentElement.dataset.reviewer === "required";
+}
+
 export function apiUrl(path: string) {
+  if (reviewerMode() && path.startsWith("/api/v1/")) return path.replace("/api/v1/", "/api/reviewer/");
   if (!API) throw new Error("Set NEXT_PUBLIC_API_BASE_URL for this deployment.");
   return `${API}${path}`;
 }
@@ -31,8 +36,11 @@ async function session() {
 
 async function request(path: string, init: RequestInit, owned: boolean) {
   const headers = new Headers(init.headers);
-  if (owned) headers.set("X-Migration-Session", await session());
-  return fetch(apiUrl(`/api/v1${path}`), { ...init, headers, cache: "no-store" });
+  const protectedMode = reviewerMode();
+  if (owned && !protectedMode) headers.set("X-Migration-Session", await session());
+  const response = await fetch(apiUrl(`/api/v1${path}`), { ...init, headers, cache: "no-store" });
+  if (protectedMode && response.status === 401) window.location.replace("/login?expired=1");
+  return response;
 }
 
 export async function api<T>(path: string, init: RequestInit = {}, owned = true) {

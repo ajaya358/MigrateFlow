@@ -1,3 +1,4 @@
+import hashlib
 import json
 
 import pytest
@@ -8,6 +9,20 @@ from app.config import SAMPLE, Settings
 from app.etl.pipeline import prepare
 from app.main import create_app
 from mock_shc.main import create_mock
+
+TEST_PASSWORD = "synthetic reviewer test password"
+TEST_SALT = bytes(16)
+TEST_HASH = "pbkdf2_sha256$" + TEST_SALT.hex() + "$" + hashlib.pbkdf2_hmac(
+    "sha256", TEST_PASSWORD.encode(), TEST_SALT, 600_000,
+).hex()
+
+
+def reviewer_session(api):
+    result = api.post(
+        "/api/v1/auth/login", json={"username": "reviewer", "password": TEST_PASSWORD},
+    )
+    assert result.status_code == 200
+    return {"Authorization": f"Bearer {result.json()['token']}"}
 
 
 def test_cli_dry_run(tmp_path):
@@ -51,9 +66,10 @@ def test_mock_auth_idempotency_and_size():
     ],
 )
 def test_console_lifecycle(scenario, status, accepted, rejected, uncertain, retries):
-    with TestClient(create_app(Settings(app_env="production"))) as api:
-        session = {"X-Migration-Session": api.post("/api/v1/session").json()["token"]}
-        other = {"X-Migration-Session": api.post("/api/v1/session").json()["token"]}
+    settings = Settings(app_env="production", reviewer_password_hash=TEST_HASH)
+    with TestClient(create_app(settings)) as api:
+        session = reviewer_session(api)
+        other = reviewer_session(api)
         base = "/api/v1/migrations"
         assert api.post(f"{base}?sample=false", headers=session).status_code == 403
         response = api.post(base, headers=session)
@@ -106,14 +122,56 @@ def test_local_upload_schema_errors(body, message):
 
 
 def test_production_cannot_enable_custom_uploads():
-    settings = Settings(app_env="production", allow_custom_uploads=True)
+    settings = Settings(
+        app_env="production", allow_custom_uploads=True, reviewer_password_hash=TEST_HASH,
+    )
     with TestClient(create_app(settings)) as api:
-        session = {"X-Migration-Session": api.post("/api/v1/session").json()["token"],
-                   "Content-Type": "text/csv"}
-        assert api.get("/api/v1/config").json()["uploads"] is False
-        assert api.get("/api/v1/sample-data").content == SAMPLE.read_bytes()
+        session = reviewer_session(api) | {"Content-Type": "text/csv"}
+        assert api.get("/api/v1/config", headers=session).json()["uploads"] is False
+        assert api.get("/api/v1/sample-data", headers=session).content == SAMPLE.read_bytes()
         target = "/api/v1/migrations?sample=false&filename=custom.csv"
         assert api.post(target, content=SAMPLE.read_bytes(), headers=session).status_code == 403
+
+
+def test_missing_hash_fails_closed_and_health_remains_public():
+    with TestClient(create_app(Settings(app_env="production"))) as api:
+        assert api.get("/health").json() == {"status": "ok"}
+        response = api.get("/api/v1/sample-data")
+        assert response.status_code == 401
+        assert response.headers["Cache-Control"] == "no-store"
+        assert api.post(
+            "/api/v1/auth/login", json={"username": "reviewer", "password": "test"},
+        ).status_code == 503
+
+
+def test_reviewer_logout_and_expiry(monkeypatch):
+    import app.services.reviewer_auth as reviewer_auth
+
+    with TestClient(create_app(Settings(reviewer_auth_enabled=True,
+                                        reviewer_password_hash=TEST_HASH))) as api:
+        session = reviewer_session(api)
+        assert api.get("/api/v1/auth/status", headers=session).json() == {"username": "reviewer"}
+        assert api.post("/api/v1/auth/logout", headers=session).status_code == 204
+        assert api.get("/api/v1/config", headers=session).status_code == 401
+        session = reviewer_session(api)
+        later = reviewer_auth.monotonic() + reviewer_auth.SESSION_SECONDS + 1
+        monkeypatch.setattr(reviewer_auth, "monotonic", lambda: later)
+        assert api.get("/api/v1/config", headers=session).status_code == 401
+
+
+def test_invalid_reviewer_credentials_share_error_and_are_throttled():
+    with TestClient(create_app(Settings(reviewer_auth_enabled=True,
+                                        reviewer_password_hash=TEST_HASH))) as api:
+        login = "/api/v1/auth/login"
+        wrong_user = api.post(login, json={"username": "other", "password": TEST_PASSWORD})
+        assert wrong_user.status_code == 401
+        for _ in range(11):
+            wrong_password = api.post(login, json={"username": "reviewer", "password": "incorrect"})
+            assert wrong_password.status_code == 401
+            assert wrong_password.json() == wrong_user.json()
+        assert api.post(
+            login, json={"username": "reviewer", "password": TEST_PASSWORD},
+        ).status_code == 429
 
 
 def test_validation_error_does_not_echo_input():

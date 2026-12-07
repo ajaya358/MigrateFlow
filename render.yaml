@@ -25,3 +25,5 @@ services:
         value: "false"
       - key: ALLOWED_ORIGINS
         sync: false
+      - key: REVIEWER_PASSWORD_HASH
+        sync: false

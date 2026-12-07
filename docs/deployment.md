@@ -78,10 +78,22 @@ Both hosts use native GitHub integrations. They require no repository deployment
 
 Commit `618923d` verified the automatic release on both hosts. GitHub Actions passed all three jobs. Render recorded an Auto-Deploy that went live. Vercel showed Running Checks before assigning the existing production domain to the new deployment. To repeat the verification, include a harmless change under `frontend/` and one that matches the Render build filters, such as a comment in `render.yaml`. Check the same commit in GitHub Actions and both deployment histories. [GitHub CI run](https://github.com/ajaya358/MigrateFlow/actions/runs/47728438144) · [Render deployment](https://dashboard.render.com/web/srv-dcb0guivcj2c73biitv0/deploys/dep-dcb0k8kipgvc73av3mgg) · [Vercel deployment](https://vercel.com/jayarams-projects-6f120295/migrate-flow/FbC6szKaCtmbZNonsASbQ76WEQam)
 
-To rerun the hosted Playwright suite from `frontend/`, set `MIGRATEFLOW_BASE_URL=https://migrate-flow-gold.vercel.app` and run `npm run smoke -- migration.spec.ts --timeout 90000`. The hosted suite uses the bundled synthetic fixture, with custom uploads disabled.
+To rerun the hosted Playwright suite from `frontend/`, set `MIGRATEFLOW_BASE_URL=https://migrate-flow-gold.vercel.app` and provide the reviewer password through `MIGRATEFLOW_TEST_REVIEWER_PASSWORD` in the test process. Run `npm run smoke -- reviewer.spec.ts migration.spec.ts --timeout 90000`. The hosted suite uses the bundled synthetic fixture, with custom uploads disabled.
 
 ```sh
 git add .
 git commit -m "Describe the changes"
 git push origin main
 ```
+
+## Reviewer authentication
+
+The reviewer account is `reviewer`. Share its generated password privately. The password and its verifier belong outside the repository.
+
+1. On Windows, run `pwsh -File scripts/reviewer-credential.ps1 -Action Initialize` once. The helper stores the generated password under the current user's Local AppData using Windows current-user data protection.
+2. Run `pwsh -File scripts/reviewer-credential.ps1 -Action CopyHash`. Add `REVIEWER_PASSWORD_HASH` to the Render service's environment with that value before rolling out the authenticated code. Clear the clipboard after pasting.
+3. Keep `NEXT_PUBLIC_API_BASE_URL` set to the existing HTTPS Render origin. The Vercel server can use an explicit `MIGRATEFLOW_API_BASE_URL` override when needed. Keep Vercel system environment variables enabled so the hosted frontend requires reviewer sign-in.
+4. Once CI and both hosts finish, verify that the canonical frontend opens at `/login`, the public backend health endpoint responds, and the backend returns HTTP 401 for unauthenticated operational routes.
+5. Run `pwsh -File scripts/reviewer-credential.ps1 -Action CopyPassword` under the same Windows user when retrieving the password. Paste it into an approved private channel or password manager and clear the clipboard.
+
+For an authenticated local test, supply a synthetic password verifier to FastAPI as `REVIEWER_PASSWORD_HASH` and set `REVIEWER_AUTH_ENABLED=true` on both processes. Point `MIGRATEFLOW_API_BASE_URL` and `NEXT_PUBLIC_API_BASE_URL` at the local FastAPI origin and set `REVIEWER_ORIGIN` to the exact local frontend origin. Then set `MIGRATEFLOW_TEST_REVIEWER_PASSWORD` to the matching synthetic password for Playwright. The default local console and the standalone Docker CLI require no reviewer account.
