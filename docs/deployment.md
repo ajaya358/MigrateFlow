@@ -38,16 +38,16 @@ Run the last command once the mock is healthy. The displayed token is a syntheti
 
 ## GitHub submission
 
-From the repository root, initialize Git if needed. Review `git status --short --ignored` before staging and inspect `git diff --cached --stat` after staging. Include the source, sample, lockfiles, Dockerfiles and documentation. Exclude local environments and generated output. Create the submission repository on your authorized GitHub account, then run:
+From the existing Git checkout, review the intended changes before staging. Include only source, the synthetic sample, lockfiles, Dockerfiles and documentation. Confirm that the existing `origin` points at the authorized submission repository.
 
 ```powershell
-git init -b main
-git add .
+git status --short --branch
+git remote get-url origin
+git diff --check
+# Stage the intended submission files by name before reviewing the index.
 git diff --cached --stat
-git commit -m "Implement SHC patient migration assessment"
-$repoUrl = 'https://github.com/YOUR_ACCOUNT/migrateflow.git'
-git remote add origin $repoUrl
-git push -u origin main
+git diff --cached --check
+git ls-files -ci --exclude-standard
 ```
 
 Once GitHub Actions runs, inspect the workflow and share the repository URL and any deployment URL verified by the evaluator.
@@ -64,3 +64,20 @@ Redeploy the frontend after changing its public API URL. The browser calls FastA
 The hosted configuration runs the simulator through the same SHC client and ASGI routes. Keep one backend process and instance because jobs and mock state are in memory. A restart, redeploy or plan-dependent spin-down clears that history, and a cold start can delay the initial API response. Choose a plan suitable for the demo and check the provider's current behavior before publishing.
 
 [Vercel build settings](https://vercel.com/docs/builds/configure-a-build) · [Vercel environment variables](https://vercel.com/docs/environment-variables) · [Render Blueprint reference](https://render.com/docs/blueprint-spec)
+
+## Continuous delivery
+
+The existing GitHub Actions `CI` workflow runs for pushes to `main` and pull requests targeting `main`. Its `backend`, `frontend`, and `docker` jobs provide the checks for production delivery.
+
+- **Render** uses the linked `main` branch and `autoDeployTrigger: checksPass`. The Blueprint watches `backend/**`, the synthetic CSV, `render.yaml`, and the root `.dockerignore`. If the existing service was created outside the Blueprint, apply the same settings to that service and keep its origin, domain, and environment variables. [Render automatic deploys](https://render.com/docs/deploys#automatic-deploys)
+- **Vercel** uses the existing connected project, the `main` production branch, and the `frontend` root. In Deployment Checks, require the three GitHub CI jobs for production promotion. Native Git deployments can build while CI is running. The checks govern promotion to the production domain. Enable skipping unaffected builds only after checking the project root and shared inputs. [Vercel Deployment Checks](https://vercel.com/docs/deployment-checks)
+
+Use one deployment path per host. The native integrations require no repository deployment secrets. If the actual Vercel project cannot use native promotion checks on its current plan, verify an official CLI or API deployment job that depends on all three CI jobs and uses GitHub Secrets before enabling it. Disable the competing native production trigger before activating that fallback.
+
+Once both dashboard settings have been confirmed, push a harmless change that matches both filters, such as documentation comments in `render.yaml` and `frontend/.env.example` in the same commit. Check CI and both deployment histories for that exact SHA, confirm the previously configured production URLs, and check the backend health endpoint and frontend. A failed build or check must leave the previous production release in place. The repository settings alone do not verify that the hosting accounts are linked or the promotion checks are enabled.
+
+```sh
+git add .
+git commit -m "Describe the changes"
+git push origin main
+```

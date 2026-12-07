@@ -251,6 +251,10 @@ See the [Testing Guide](docs/testing.md) for detailed test commands and verifica
 
 ---
 
+### Continuous Delivery
+
+GitHub Actions runs backend, frontend, and Docker checks for pushes to `main` and pull requests targeting `main`. The [continuous delivery guide](docs/deployment.md#continuous-delivery) covers the hosting triggers, production checks, and verification of an automatic release.
+
 ## Security and Data Privacy
 
 - API credentials are supplied through environment variables.

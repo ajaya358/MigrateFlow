@@ -2,13 +2,25 @@ services:
   - type: web
     name: migrateflow-demo
     runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: checksPass
     dockerfilePath: ./backend/Dockerfile
     dockerContext: .
     healthCheckPath: /health
+    buildFilter:
+      paths:
+        - backend/**
+        - data/input/patients.csv
+        - render.yaml
+        - .dockerignore
     envVars:
       - key: APP_ENV
         value: production
       - key: DEMO_MODE
         value: "true"
+      - key: ALLOW_CUSTOM_UPLOADS
+        value: "false"
       - key: ALLOWED_ORIGINS
         sync: false
