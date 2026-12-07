@@ -90,6 +90,8 @@ git push origin main
 
 The reviewer account is `reviewer`. Share its generated password privately. The password and its verifier belong outside the repository.
 
+The protected release at `6373c27` passed all three GitHub Actions jobs and deployed automatically to both existing production domains. The public login remains available at `/login`. [Reviewer sign-in](https://migrate-flow-gold.vercel.app/login) · [Hosted test results](IMPLEMENTATION_STATUS.md#phase-11-reviewer-authentication)
+
 1. On Windows, run `pwsh -File scripts/reviewer-credential.ps1 -Action Initialize` once. The helper stores the generated password under the current user's Local AppData using Windows current-user data protection.
 2. Run `pwsh -File scripts/reviewer-credential.ps1 -Action CopyHash`. Add `REVIEWER_PASSWORD_HASH` to the Render service's environment with that value before rolling out the authenticated code. Clear the clipboard after pasting.
 3. Keep `NEXT_PUBLIC_API_BASE_URL` set to the existing HTTPS Render origin. The Vercel server can use an explicit `MIGRATEFLOW_API_BASE_URL` override when needed. Keep Vercel system environment variables enabled so the hosted frontend requires reviewer sign-in.
