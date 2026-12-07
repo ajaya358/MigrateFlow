@@ -8,6 +8,8 @@ MigrateFlow is a Dockerized data migration solution developed for the SHC Techno
 
 The standalone Python ETL engine is the primary assessment deliverable. An additional Next.js dashboard provides an interactive interface for reviewing, executing, and monitoring migrations.
 
+Hosted demo: [MigrateFlow console](https://migrate-flow-gold.vercel.app/) · [API documentation](https://migrateflow-demo.onrender.com/docs) · [API health](https://migrateflow-demo.onrender.com/health)
+
 ---
 
 ## Key Features

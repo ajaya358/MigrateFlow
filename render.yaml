@@ -1,3 +1,4 @@
+# Production backend Blueprint. See docs/deployment.md for verification.
 services:
   - type: web
     name: migrateflow-demo

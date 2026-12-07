@@ -52,7 +52,9 @@ git ls-files -ci --exclude-standard
 
 Once GitHub Actions runs, inspect the workflow and share the repository URL and any deployment URL verified by the evaluator.
 
-## Optional hosted demonstration
+## Hosted demonstration
+
+The production console runs on Vercel Hobby and the API runs on Render Free in Singapore. [Production console](https://migrate-flow-gold.vercel.app/) · [API health](https://migrateflow-demo.onrender.com/health) · [Swagger documentation](https://migrateflow-demo.onrender.com/docs)
 
 | Service | Project, build and start settings | Environment |
 | --- | --- | --- |
@@ -70,9 +72,9 @@ The hosted configuration runs the simulator through the same SHC client and ASGI
 The existing GitHub Actions `CI` workflow runs for pushes to `main` and pull requests targeting `main`. Its `backend`, `frontend`, and `docker` jobs provide the checks for production delivery.
 
 - **Render** uses the linked `main` branch and `autoDeployTrigger: checksPass`. The Blueprint watches `backend/**`, the synthetic CSV, `render.yaml`, and the root `.dockerignore`. If the existing service was created outside the Blueprint, apply the same settings to that service and keep its origin, domain, and environment variables. [Render automatic deploys](https://render.com/docs/deploys#automatic-deploys)
-- **Vercel** uses the existing connected project, the `main` production branch, and the `frontend` root. In Deployment Checks, require the three GitHub CI jobs for production promotion. Native Git deployments can build while CI is running. The checks govern promotion to the production domain. Enable skipping unaffected builds only after checking the project root and shared inputs. [Vercel Deployment Checks](https://vercel.com/docs/deployment-checks)
+- **Vercel** uses the connected `migrate-flow` project, the `main` production branch, and the `frontend` root. The production Deployment Checks require `backend`, `frontend`, and `docker`. Native Git deployments can build while CI is running. The checks govern promotion to the production domain. The project skips deployments for commits that leave the root and its dependencies unaffected. [Vercel Deployment Checks](https://vercel.com/docs/deployment-checks)
 
-Use one deployment path per host. The native integrations require no repository deployment secrets. If the actual Vercel project cannot use native promotion checks on its current plan, verify an official CLI or API deployment job that depends on all three CI jobs and uses GitHub Secrets before enabling it. Disable the competing native production trigger before activating that fallback.
+Both hosts use native GitHub integrations. They require no repository deployment secrets.
 
 Once both dashboard settings have been confirmed, push a harmless change that matches both filters, such as documentation comments in `render.yaml` and `frontend/.env.example` in the same commit. Check CI and both deployment histories for that exact SHA, confirm the previously configured production URLs, and check the backend health endpoint and frontend. A failed build or check must leave the previous production release in place. The repository settings alone do not verify that the hosting accounts are linked or the promotion checks are enabled.
 
