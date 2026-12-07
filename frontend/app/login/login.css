@@ -1,4 +1,4 @@
-.reviewer-login { display:grid; grid-template-columns:1fr 1fr; min-height:100svh; max-width:none; padding:0; background:#fbfcfc; }
+.reviewer-login { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); min-height:100dvh; max-width:none; padding:0; background:#fbfcfc; }
 .login-brand, .login-access { display:flex; flex-direction:column; padding:clamp(30px, 6vw, 94px); }
 .login-brand { justify-content:space-between; gap:45px; background:#102d29; color:#f0f9f6; }
 .login-wordmark { display:flex; align-items:center; gap:12px; font-size:22px; font-weight:730; }
@@ -27,8 +27,13 @@
 .login-footer { display:flex; align-items:center; justify-content:center; gap:7px; color:var(--muted); font-size:12px; text-align:center; }
 .login-footer svg { flex-shrink:0; }
 .login-mobile-brand { display:none; }
+@media (min-width: 701px) and (max-height: 820px) {
+  .login-brand, .login-access { padding-block:clamp(20px, 4dvh, 34px); }
+  .login-brand, .login-access { gap:clamp(16px, 4dvh, 32px); }
+  .login-pipeline { margin-block:24px 16px; }
+}
 @media (max-width: 700px) {
-  .reviewer-login { grid-template-columns:1fr; }
+  .reviewer-login { grid-template-columns:minmax(0, 1fr); }
   .login-brand { display:none; }
   .login-access { gap:26px; padding:24px; }
   .login-mobile-brand { display:flex; align-self:flex-start; }
